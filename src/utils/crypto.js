@@ -12,19 +12,22 @@ export async function generateMnemonic(phraseLength) {
 
 export async function deriveEthWallet(phrase, index) {
   const idx = parseInt(index, 10)
-  const root = ethers.HDNodeWallet.fromPhrase(phrase)
-  const child = root.derivePath(`m/44'/60'/0'/0/${idx}`)
-  return { publicKey: child.address, privateKey: child.privateKey }
+  if (isNaN(idx) || idx < 0) throw new Error('Invalid wallet index: ' + index)
+
+  // ethers v6: fromPhrase() defaults to m/44'/60'/0'/0/0 — use full path at creation
+  const path = `m/44'/60'/0'/0/${idx}`
+  const wallet = ethers.HDNodeWallet.fromPhrase(phrase, null, path)
+  return { publicKey: wallet.address, privateKey: wallet.privateKey }
 }
 
 export async function deriveSolWallet(phrase, index) {
   const idx = parseInt(index, 10)
   if (isNaN(idx) || idx < 0) throw new Error('Invalid wallet index: ' + index)
 
-  const root = ethers.HDNodeWallet.fromPhrase(phrase)
-  const child = root.derivePath(`m/44'/501'/0'/0'`).derivePath(`${idx}`)
-  const privHex = child.privateKey.slice(2)
-  const pubHex = child.publicKey.slice(4, 68)
+  const path = `m/44'/501'/0'/0'/${idx}`
+  const wallet = ethers.HDNodeWallet.fromPhrase(phrase, null, path)
+  const privHex = wallet.privateKey.slice(2)
+  const pubHex = wallet.publicKey.slice(4, 68)
   return {
     publicKey: hexToBase58(pubHex),
     privateKey: hexToBase58(privHex),

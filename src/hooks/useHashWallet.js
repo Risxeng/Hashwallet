@@ -31,6 +31,10 @@ export function useHashWallet() {
   const [pinSub, setPinSub] = useState('This PIN protects your private key.')
   const [pinShake, setPinShake] = useState(false)
 
+  const pinSetFirstRef = useRef('')
+  const pinModeRef = useRef(null)
+  const pinTargetRef = useRef(null)
+
   const showToast = useCallback((msg, icon = '✓') => {
     setToast({ show: true, msg, icon })
     clearTimeout(toastTimer.current)
@@ -111,7 +115,8 @@ export function useHashWallet() {
             : await deriveEthWallet(phrase, safeIdx)
       } catch (e) {
         console.error('Derivation error:', e)
-        showToast('Derivation failed: ' + (e.message || e), '✕')
+        const msg = e?.code === 'INVALID_ARGUMENT' ? 'Could not derive wallet keys' : e?.message || 'Derivation failed'
+        showToast(msg, '✕')
         return
       }
 
@@ -125,8 +130,12 @@ export function useHashWallet() {
   )
 
   const openPinSet = useCallback((targetIdx) => {
+    const target = parseInt(targetIdx, 10)
+    pinModeRef.current = 'set'
+    pinTargetRef.current = target
+    pinSetFirstRef.current = ''
     setPinMode('set')
-    setPinTarget(parseInt(targetIdx, 10))
+    setPinTarget(target)
     setPinBuffer('')
     setPinSetFirst('')
     setPinTitle('Set a 4-digit PIN')
@@ -136,8 +145,11 @@ export function useHashWallet() {
   }, [])
 
   const openPinVerify = useCallback((targetIdx) => {
+    const target = parseInt(targetIdx, 10)
+    pinModeRef.current = 'verify'
+    pinTargetRef.current = target
     setPinMode('verify')
-    setPinTarget(parseInt(targetIdx, 10))
+    setPinTarget(target)
     setPinBuffer('')
     setPinTitle('Enter your PIN')
     setPinSub('Enter the 4-digit PIN to reveal the private key.')
@@ -146,6 +158,9 @@ export function useHashWallet() {
   }, [])
 
   const closePin = useCallback(() => {
+    pinModeRef.current = null
+    pinTargetRef.current = null
+    pinSetFirstRef.current = ''
     setPinModalOpen(false)
     setPinBuffer('')
     setPinMode(null)
@@ -161,28 +176,32 @@ export function useHashWallet() {
   const handlePinComplete = useCallback(
     async (bufferOverride) => {
       const buf = bufferOverride ?? pinBuffer
-      if (pinMode === 'set') {
-        if (!pinSetFirst) {
+      const mode = pinModeRef.current
+      const target = pinTargetRef.current
+
+      if (mode === 'set') {
+        if (!pinSetFirstRef.current) {
+          pinSetFirstRef.current = buf
           setPinSetFirst(buf)
           setPinBuffer('')
           setPinTitle('Confirm your PIN')
           setPinSub('Enter the same PIN again to confirm.')
-        } else if (buf === pinSetFirst) {
-          const savedTarget = pinTarget
-          setWalletPins((prev) => ({ ...prev, [savedTarget]: buf }))
+        } else if (buf === pinSetFirstRef.current) {
+          setWalletPins((prev) => ({ ...prev, [target]: buf }))
           closePin()
-          await doAddWallet(savedTarget, currentChain, mnemonic)
+          await doAddWallet(target, currentChain, mnemonic)
         } else {
           shakePinBox()
           setPinError('PINs do not match. Try again.')
+          pinSetFirstRef.current = ''
           setPinSetFirst('')
           setPinBuffer('')
           setPinTitle('Set a 4-digit PIN')
           setPinSub('This PIN will protect your private key.')
         }
-      } else if (pinMode === 'verify') {
-        if (buf === walletPins[pinTarget]) {
-          setWalletPrivVisible((prev) => ({ ...prev, [pinTarget]: true }))
+      } else if (mode === 'verify') {
+        if (buf === walletPins[target]) {
+          setWalletPrivVisible((prev) => ({ ...prev, [target]: true }))
           closePin()
         } else {
           shakePinBox()
@@ -191,18 +210,7 @@ export function useHashWallet() {
         }
       }
     },
-    [
-      pinMode,
-      pinSetFirst,
-      pinBuffer,
-      pinTarget,
-      walletPins,
-      currentChain,
-      mnemonic,
-      closePin,
-      doAddWallet,
-      shakePinBox,
-    ],
+    [pinBuffer, walletPins, currentChain, mnemonic, closePin, doAddWallet, shakePinBox],
   )
 
   const pinInput = useCallback(
