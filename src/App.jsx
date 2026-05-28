@@ -1,33 +1,56 @@
-import { useState } from 'react'
-
-
-import './App.css'
+import Header from './components/Header'
+import ChainSection from './components/ChainSection'
+import WalletSection from './components/WalletSection'
+import Toast from './components/Toast'
+import PinModal from './components/PinModal'
+import { useHashWallet } from './hooks/useHashWallet'
 
 function App() {
-  const [count, setCount] = useState(0)
+  const wallet = useHashWallet()
 
   return (
     <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+      <div className="container">
+        <Header />
+        <ChainSection currentChain={wallet.currentChain} onSelectChain={wallet.selectChain} />
+        <WalletSection
+          visible={!!wallet.currentChain}
+          currentChain={wallet.currentChain}
+          mnemonic={wallet.mnemonic}
+          mnemonicInput={wallet.mnemonicInput}
+          showMnemonic={wallet.showMnemonic}
+          phraseLength={wallet.phraseLength}
+          wallets={wallet.wallets}
+          walletCollapsed={wallet.walletCollapsed}
+          walletPrivVisible={wallet.walletPrivVisible}
+          onToggleChain={wallet.toggleChain}
+          onMnemonicInputChange={wallet.handleMnemonicInputChange}
+          onPhraseLength={wallet.handlePhraseLength}
+          onGenerateWallet={wallet.generateWallet}
+          onImportFromPhrase={wallet.importFromPhrase}
+          onToggleMnemonic={wallet.toggleMnemonicVisibility}
+          onCopyMnemonic={wallet.copyMnemonic}
+          onAddWallet={wallet.addWallet}
+          onToggleCard={wallet.toggleCard}
+          onTogglePriv={wallet.togglePriv}
+          onRemoveWallet={wallet.removeWallet}
+          onCopyKey={wallet.copyKey}
+        />
       </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
+
+      <Toast show={wallet.toast.show} msg={wallet.toast.msg} icon={wallet.toast.icon} />
+
+      <PinModal
+        open={wallet.pinModalOpen}
+        title={wallet.pinTitle}
+        sub={wallet.pinSub}
+        pinBuffer={wallet.pinBuffer}
+        pinError={wallet.pinError}
+        pinShake={wallet.pinShake}
+        onClose={wallet.closePin}
+        onPinInput={wallet.pinInput}
+        onPinDelete={wallet.pinDelete}
+      />
     </>
   )
 }
